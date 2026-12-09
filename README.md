@@ -1,0 +1,117 @@
+# Adarsha Vidya Samste — institutional website
+
+A responsive multi-page website for Sri Mallikarjuna Educational Trust (R.), Navachethana Convent and SLG PU College. Frontend uses HTML5, CSS3 and vanilla JavaScript; backend uses Java Servlets, JDBC and MySQL.
+
+## Important before production
+This package is a complete starter project, but **must be configured and tested in your environment before it is considered production-ready**. Update the two placeholder emails, confirm course offerings, school policies and concession rules, and review privacy/security requirements. No real admin account or database password is included.
+
+## Project structure
+- `index.html`, `about.html`, `admissions.html`: trust website
+- `navachethana/`: school sub-site
+- `slg-pu-college/`: PU college sub-site
+- `assets/`: shared branding, styles, JavaScript and uploaded supplied logo
+- `admin/`: login and dashboard interface
+- `src/main/java/org/adarsha/`: Servlets, filter and database helper
+- `src/main/webapp/WEB-INF/web.xml`: web application configuration
+- `database/schema.sql`, `database/data.sql`: schema and seed data
+- `pom.xml`: Maven WAR build
+
+## Requirements
+- JDK 17 or later
+- Apache Maven 3.9+
+- MySQL 8.0+
+- Apache Tomcat 10.0+ (Jakarta Servlet 5 compatible; Tomcat 10.1 is recommended)
+
+## 1. Create the database
+Run in MySQL:
+```sql
+SOURCE /absolute/path/to/adarsha-vidya-samste/database/schema.sql;
+SOURCE /absolute/path/to/adarsha-vidya-samste/database/data.sql;
+```
+For an existing installation, run `database/migrations/20261126_add_management_profiles.sql` as a database administrator before deploying the management profile upload feature. It creates the table used to save profile names, designations and portrait paths. The admin dashboard's Management profiles section accepts JPG/PNG portraits up to 5 MB.
+For existing databases, run `database/migrations/20261125_add_admission_details.sql` as a database administrator before deploying the updated admission form. Existing enquiry rows are preserved and keep `NULL` for the newly added fields; new submissions require gender, date of birth, and 10th percentage.
+For existing databases, run `database/migrations/20261126_add_puc_course_details.sql` as a database administrator before deploying the updated admissions forms. SLG PU College enquiries require a subject combination (PCMB/PCMC for Science, EBAS/EBAC for Commerce) and a medium of instruction (Kannada, English, or Hindi); the selections are saved with the enquiry.
+For existing databases, run `database/migrations/20261125_add_gallery_category.sql` if it has not already been applied, then run `database/migrations/20261126_split_gallery_tables.sql` as a database administrator. The split migration copies existing records into separate `campus_gallery` and `activities_gallery` tables before the application uses them. The old `gallery` table remains as a backup and is no longer read or written by the application. New installations create both separate tables through `database/schema.sql`.
+Create a dedicated MySQL application account (do not use root):
+```sql
+CREATE USER 'adarsha_app'@'localhost' IDENTIFIED BY 'REPLACE_WITH_A_LONG_RANDOM_PASSWORD';
+GRANT SELECT, INSERT, UPDATE, DELETE ON adarsha_vidya.* TO 'adarsha_app'@'localhost';
+FLUSH PRIVILEGES;
+```
+Set server-side environment variables before starting Tomcat:
+- `ADARSHA_DB_URL=jdbc:mysql://localhost:3306/adarsha_vidya?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Kolkata`
+- `ADARSHA_DB_USER=adarsha_app`
+- `ADARSHA_DB_PASSWORD=...`
+- Optional `ADARSHA_UPLOAD_DIR` — writable storage root for gallery photos. If omitted, photos go under `${user.home}/adarsha-uploads/gallery`.
+
+Keep database variables outside the public web root and never commit secrets to source control. The upload directory must be writable by Tomcat and outside the deployed web root.
+
+## 2. Create the first administrator
+The login expects a PBKDF2-HMAC-SHA256 hash formatted as `PBKDF2$BASE64_SALT$BASE64_HASH`, with 210,000 iterations. From Command Prompt, open the `database` folder and run:
+```bat
+javac HashPassword.java
+java HashPassword
+```
+The utility asks for the password twice without displaying it, then prints the hash. Use a unique password with at least 12 characters. In MySQL Workbench, insert the printed hash:
+```sql
+INSERT INTO admin_users(username,password_hash,active)
+VALUES ('schooladmin','PASTE_GENERATED_HASH_HERE',TRUE);
+```
+Change `schooladmin` to your chosen username. If that username already exists, update it instead:
+```sql
+UPDATE admin_users
+SET password_hash='PASTE_GENERATED_HASH_HERE', active=TRUE
+WHERE username='schooladmin';
+```
+Never store a plaintext password or share the generated hash. Restrict database access.
+
+## 3. Build and deploy
+From this directory:
+```bash
+mvn clean package
+```
+Copy `target/adarsha.war` to Tomcat's `webapps/` directory. Start Tomcat and open `http://localhost:8080/adarsha/`. Depending on deployment context, use `/adarsha/` as the base path. Static pages work without the database; admission submissions and admin functions require database configuration.
+The WAR includes the root HTML pages and the `assets/`, `admin/`, `navachethana/` and `slg-pu-college/` site resources.
+
+## 4. Endpoint summary
+- `POST /adarsha/api/admissions` — accepts a JSON admission enquiry, validates required fields, saves using JDBC prepared statements and returns a unique reference.
+- `POST /adarsha/api/login` — admin authentication.
+- `POST /adarsha/api/logout` — invalidate admin session.
+- `GET /adarsha/api/admin/enquiries` — authenticated enquiry list (up to 1,000).
+- `PATCH /adarsha/api/admin/enquiries` — update enquiry status.
+- `GET /adarsha/api/admin/enquiries?format=csv` — authenticated CSV export.
+- `GET /adarsha/api/announcements` — public active announcements.
+- `POST /adarsha/api/announcements` — authenticated create announcement.
+- `GET /adarsha/api/gallery?category=campus` — public active Campus Gallery metadata.
+- `GET /adarsha/api/gallery?category=activities` — public active Activities and Celebrations metadata (default when category is omitted).
+- `GET /adarsha/api/gallery/image/{category}/{id}` — public image for an active item in `campus` or `activities`.
+- `POST /adarsha/api/gallery` — authenticated photo upload (JPG/PNG, up to 5 MB and 16 megapixels); multipart field `category` must be `campus` or `activities`. An image already active in the other section cannot be uploaded again there; duplicate cross-section uploads return HTTP 409.
+- `DELETE /adarsha/api/gallery/{category}/{id}` — authenticated photo removal from that category's separate table.
+- `GET /adarsha/api/management` — public management profiles.
+- `GET /adarsha/api/management/image/{id}` — public management portrait.
+- `POST /adarsha/api/management` — authenticated management profile and portrait upload.
+- `DELETE /adarsha/api/management/{id}` — authenticated management profile removal.
+- `GET /adarsha/api/contact` — public contact settings.
+- `PUT /adarsha/api/contact` — authenticated contact updates.
+
+The form JavaScript uses relative `api/admissions` URLs. When pages are served under Tomcat's `/adarsha/` context, nested pages' relative URLs need context-aware routing. If deploying with a non-root context, update each form's `data-endpoint` to an absolute context path such as `/adarsha/api/admissions`, or add a base-path configuration to `main.js`.
+
+## 5. Security and production checklist
+- Enforce HTTPS in production and set secure session cookies at the reverse proxy/Tomcat configuration. `secure=false` in `web.xml` is for local HTTP testing only; change it for HTTPS deployment.
+- Configure CSRF protection for state-changing admin endpoints. SameSite cookies alone are not a complete CSRF defence.
+- Add login rate limiting, audit logging, account recovery and administrator password rotation.
+- Consider a maintained JSON library instead of the small constrained JSON reader included here; test all input shapes. Add centralized error handling.
+- Validate and encode all user-provided data; render admin values with `textContent`, not HTML interpolation.
+- Do not publish student details, enquiry data or images without authorization/consent.
+- Gallery and management photo uploads are available to authenticated administrators. The server verifies and re-encodes JPG/PNG image content, enforces file and pixel limits, and stores randomized filenames under `ADARSHA_UPLOAD_DIR/gallery` or `ADARSHA_UPLOAD_DIR/management` (or `${user.home}/adarsha-uploads/`) outside the executable web root. Ensure the Tomcat service account can write to these directories and retain appropriate backups.
+- Configure CSP, HSTS, X-Content-Type-Options, Referrer-Policy, frame protections, secure headers, backups and database least privilege.
+- Confirm admission-concession rules with the trust; banner content is an announcement and not a legally complete policy.
+
+## 6. Responsive and functional testing
+Manually test browser widths: 360, 390, 768, 1024 and 1440 px. Check mobile menu, keyboard focus, reduced-motion preference, continuous announcement ticker, validation, failed API response, successful submission, duplicate enquiries, login failure, session expiry, gallery uploads (including invalid, oversized and cross-section duplicate images), status updates and CSV export. Run accessibility checks and test with keyboard-only navigation.
+
+## 7. Notes
+- Public school contact: `navachetana88@gmail.com`; PU college contact: `slgpucollege2023@gmail.com`.
+- The supplied logo is included at `assets/images/institution-logo.jpeg`.
+- Campus Moments on the main home page displays approved photos added by an administrator.
+- Result and fee-concession statements reflect the information supplied in the brief; confirm the relevant academic year and precise eligibility/allocation terms before public use.

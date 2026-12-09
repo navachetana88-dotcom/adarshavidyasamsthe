@@ -1,0 +1,29 @@
+# Compiled Java classes and build folders
+*.class
+bin/
+target/
+build/
+out/
+
+# IDE metadata
+.classpath
+.project
+.settings/
+.idea/
+*.iml
+.vscode/
+
+# OS and temporary files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# Local config / credentials
+*.env
+db.properties
+config.properties
+application-local.properties
+
+# Uncomment the line below ONLY if adarsha.war is >100MB or you don't want it in Git
+# *.war
