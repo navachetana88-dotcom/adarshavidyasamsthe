@@ -26,4 +26,4 @@ config.properties
 application-local.properties
 
 # Uncomment the line below ONLY if adarsha.war is >100MB or you don't want it in Git
-# *.war
+*.war
