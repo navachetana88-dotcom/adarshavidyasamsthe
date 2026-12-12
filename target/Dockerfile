@@ -1,4 +1,5 @@
-FROM tomcat:10.1-jdk17-temurin
+FROM tomcat:11.0-jdk17
 RUN rm -rf /usr/local/tomcat/webapps/*
 COPY adarsha.war /usr/local/tomcat/webapps/ROOT.war
-CMD sed -i "s/8080/${PORT:-8080}/g" /usr/local/tomcat/conf/server.xml && catalina.sh run
+EXPOSE 8080
+CMD ["catalina.sh", "run"]
