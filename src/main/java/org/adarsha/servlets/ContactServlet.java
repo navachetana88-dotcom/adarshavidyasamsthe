@@ -1,0 +1,7 @@
+package org.adarsha.servlets;
+import org.adarsha.utils.*;import java.io.*;import java.sql.*;import java.util.*;import jakarta.servlet.annotation.WebServlet;import jakarta.servlet.http.*;
+@WebServlet("/api/contact")
+public class ContactServlet extends HttpServlet {
+ protected void doGet(HttpServletRequest req,HttpServletResponse res)throws IOException{StringBuilder b=new StringBuilder("{");try(Connection c=Db.getConnection();PreparedStatement p=c.prepareStatement("SELECT setting_key,setting_value FROM contact_settings");ResultSet r=p.executeQuery()){boolean f=true;while(r.next()){if(!f)b.append(',');f=false;b.append(Json.quote(r.getString(1))).append(':').append(Json.quote(r.getString(2)));}b.append('}');Json.send(res,200,b.toString());}catch(Exception e){Json.send(res,500,"{}");}}
+ protected void doPut(HttpServletRequest req,HttpServletResponse res)throws IOException{try{Map<String,String> m=Json.readObject(req.getReader());try(Connection c=Db.getConnection()){for(String k:m.keySet()){if(!Arrays.asList("landline","mobile_1","mobile_2","mobile_3","school_email","college_email").contains(k))continue;try(PreparedStatement p=c.prepareStatement("INSERT INTO contact_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)")){p.setString(1,k);p.setString(2,m.get(k));p.executeUpdate();}}}Json.send(res,200,"{\"message\":\"Updated\"}");}catch(Exception e){Json.send(res,500,"{\"message\":\"Unable to update contact details\"}");}}
+}
