@@ -1,0 +1,10 @@
+USE adarsha_vidya;
+
+CREATE TABLE IF NOT EXISTS management_profiles (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(120) NOT NULL,
+  designation VARCHAR(160) NOT NULL,
+  image_path VARCHAR(255) NOT NULL,
+  sort_order INT NOT NULL DEFAULT 100,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
