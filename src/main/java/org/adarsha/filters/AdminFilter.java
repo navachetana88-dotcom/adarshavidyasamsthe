@@ -23,6 +23,7 @@ public class AdminFilter implements Filter {
     String path = req.getRequestURI().substring(req.getContextPath().length());
     boolean publicRead = "GET".equals(req.getMethod())
         && ("/api/contact".equals(path)
+            || "/api/announcements".equals(path)
             || "/api/gallery".equals(path)
             || path.matches("/api/gallery/image/(campus|activities)/[0-9]+")
             || "/api/management".equals(path)
