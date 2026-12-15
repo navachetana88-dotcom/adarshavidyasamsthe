@@ -70,10 +70,21 @@ From this directory:
 ```bash
 mvn clean package
 ```
-Copy `target/adarsha.war` to Tomcat's `webapps/` directory. Start Tomcat and open `http://localhost:8080/adarsha/`. Depending on deployment context, use `/adarsha/` as the base path. Static pages work without the database; admission submissions and admin functions require database configuration.
+Copy `target/adarsha.war` to Tomcat's `webapps/` directory. For local HTTP testing, change `<secure>true</secure>` to `<secure>false</secure>` in `src/main/webapp/WEB-INF/web.xml` before building. Start Tomcat and open `http://localhost:8080/adarsha/`. Depending on deployment context, use `/adarsha/` as the base path. Static pages work without the database; admission submissions and admin functions require database configuration.
 The WAR includes the root HTML pages and the `assets/`, `admin/`, `navachethana/` and `slg-pu-college/` site resources.
 
-## 4. Endpoint summary
+## 4. Deploy the combined site and backend to Render
+The repository includes `render.yaml` and a multi-stage `Dockerfile`. The Docker image builds the WAR from source and serves both the website and Java API from the same Render web service and origin. This avoids cross-origin API and admin-session-cookie configuration.
+
+1. Create a MySQL 8 database with a provider that allows connections from Render. Render does not provide a managed MySQL database. Run `database/schema.sql` and `database/data.sql` against a new database; for an existing database, apply the migrations listed above instead of re-running the seed script.
+2. In Render, create a Blueprint from this repository and deploy the `adarsha-vidya-fullstack` web service. The included `render.yaml` prompts for `ADARSHA_DB_URL`, `ADARSHA_DB_USER`, and `ADARSHA_DB_PASSWORD`; set these to the database's connection details in Render, not in source files. Use the provider's SSL connection settings in the JDBC URL when required.
+3. After the deployment is healthy, test the site and `/api/announcements`. Point your custom domain to this combined web service only after verifying it; the existing static-site service can remain available until then.
+
+The application stores uploaded gallery and management images on local disk. Render's default filesystem is ephemeral, so uploads will be lost on redeploy/restart unless you attach a persistent disk and set `ADARSHA_UPLOAD_DIR` to its mount path (for example `/var/data/adarsha-uploads`). Keep the disk outside the deployed web root. Free web services may sleep when idle.
+
+For the Render deployment, which installs the WAR as `ROOT.war`, these endpoints start at `/api`. When deploying locally as `/adarsha.war`, prefix them with `/adarsha`.
+
+## 5. Endpoint summary
 - `POST /adarsha/api/admissions` — accepts a JSON admission enquiry, validates required fields, saves using JDBC prepared statements and returns a unique reference.
 - `POST /adarsha/api/login` — admin authentication.
 - `POST /adarsha/api/logout` — invalidate admin session.
@@ -96,8 +107,8 @@ The WAR includes the root HTML pages and the `assets/`, `admin/`, `navachethana/
 
 The form JavaScript uses relative `api/admissions` URLs. When pages are served under Tomcat's `/adarsha/` context, nested pages' relative URLs need context-aware routing. If deploying with a non-root context, update each form's `data-endpoint` to an absolute context path such as `/adarsha/api/admissions`, or add a base-path configuration to `main.js`.
 
-## 5. Security and production checklist
-- Enforce HTTPS in production and set secure session cookies at the reverse proxy/Tomcat configuration. `secure=false` in `web.xml` is for local HTTP testing only; change it for HTTPS deployment.
+## 6. Security and production checklist
+- Enforce HTTPS in production. Session cookies are marked secure in `web.xml`; turn this off only for local HTTP testing and restore it before deployment.
 - Configure CSRF protection for state-changing admin endpoints. SameSite cookies alone are not a complete CSRF defence.
 - Add login rate limiting, audit logging, account recovery and administrator password rotation.
 - Consider a maintained JSON library instead of the small constrained JSON reader included here; test all input shapes. Add centralized error handling.
@@ -107,10 +118,10 @@ The form JavaScript uses relative `api/admissions` URLs. When pages are served u
 - Configure CSP, HSTS, X-Content-Type-Options, Referrer-Policy, frame protections, secure headers, backups and database least privilege.
 - Confirm admission-concession rules with the trust; banner content is an announcement and not a legally complete policy.
 
-## 6. Responsive and functional testing
+## 7. Responsive and functional testing
 Manually test browser widths: 360, 390, 768, 1024 and 1440 px. Check mobile menu, keyboard focus, reduced-motion preference, continuous announcement ticker, validation, failed API response, successful submission, duplicate enquiries, login failure, session expiry, gallery uploads (including invalid, oversized and cross-section duplicate images), status updates and CSV export. Run accessibility checks and test with keyboard-only navigation.
 
-## 7. Notes
+## 8. Notes
 - Public school contact: `navachetana88@gmail.com`; PU college contact: `slgpucollege2023@gmail.com`.
 - The supplied logo is included at `assets/images/institution-logo.jpeg`.
 - Campus Moments on the main home page displays approved photos added by an administrator.
