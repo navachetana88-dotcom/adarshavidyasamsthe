@@ -28,6 +28,20 @@ Run in MySQL:
 SOURCE /absolute/path/to/adarsha-vidya-samste/database/schema.sql;
 SOURCE /absolute/path/to/adarsha-vidya-samste/database/data.sql;
 ```
+
+To restore application tables and records from a private SQL backup instead, first keep the backup outside this repository and create a **new, empty** database with your database provider. Set these local environment variables and run the importer:
+```bash
+export ADARSHA_IMPORT_DUMP_DIR=/absolute/path/to/private/sql-backup
+export ADARSHA_IMPORT_DB_HOST=your-mysql-host
+export ADARSHA_IMPORT_DB_PORT=3306
+export ADARSHA_IMPORT_DB_NAME=adarsha_vidya
+export ADARSHA_IMPORT_DB_USER=your-import-user
+./database/import_dump.sh
+```
+The MySQL client prompts for the import user's password. The importer refuses a database that already contains tables and restores only the `adarsha_vidya` application tables; it does not load unrelated database dumps. The SQL files drop and recreate their corresponding tables, so do not point this importer at a database containing data you need to keep. Do not run `schema.sql` or `data.sql` after restoring the snapshot.
+
+The SQL dump was committed to this public repository and included administrator password hashes and admission enquiry records. Removing the files from the current version does not erase prior commits; purge them from Git history and rotate any credentials that may have been exposed. After restoring a private backup, replace all imported admin accounts with an account you control before enabling the live login. Use the secure password procedure below; do not rely on any imported password.
+
 For an existing installation, run `database/migrations/20261126_add_management_profiles.sql` as a database administrator before deploying the management profile upload feature. It creates the table used to save profile names, designations and portrait paths. The admin dashboard's Management profiles section accepts JPG/PNG portraits up to 5 MB.
 For existing databases, run `database/migrations/20261125_add_admission_details.sql` as a database administrator before deploying the updated admission form. Existing enquiry rows are preserved and keep `NULL` for the newly added fields; new submissions require gender, date of birth, and 10th percentage.
 For existing databases, run `database/migrations/20261126_add_puc_course_details.sql` as a database administrator before deploying the updated admissions forms. SLG PU College enquiries require a subject combination (PCMB/PCMC for Science, EBAS/EBAC for Commerce) and a medium of instruction (Kannada, English, or Hindi); the selections are saved with the enquiry.
@@ -52,16 +66,11 @@ The login expects a PBKDF2-HMAC-SHA256 hash formatted as `PBKDF2$BASE64_SALT$BAS
 javac HashPassword.java
 java HashPassword
 ```
-The utility asks for the password twice without displaying it, then prints the hash. Use a unique password with at least 12 characters. In MySQL Workbench, insert the printed hash:
+The utility asks for the password twice without displaying it, then prints the hash. Use a unique password with at least 12 characters. If restoring the dump, first remove existing administrator accounts, then insert your account with the printed hash:
 ```sql
+DELETE FROM admin_users;
 INSERT INTO admin_users(username,password_hash,active)
-VALUES ('schooladmin','PASTE_GENERATED_HASH_HERE',TRUE);
-```
-Change `schooladmin` to your chosen username. If that username already exists, update it instead:
-```sql
-UPDATE admin_users
-SET password_hash='PASTE_GENERATED_HASH_HERE', active=TRUE
-WHERE username='schooladmin';
+VALUES ('choose-a-username','PASTE_GENERATED_HASH_HERE',TRUE);
 ```
 Never store a plaintext password or share the generated hash. Restrict database access.
 
